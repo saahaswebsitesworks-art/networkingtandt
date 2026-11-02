@@ -8,6 +8,7 @@ import ConfirmationCard from '@/components/ConfirmationCard';
 import RouteMapEmbed from '@/components/RouteMapEmbed';
 import { TRIP_TYPES, calculatePrice, formatINR } from '@/lib/pricing';
 import { PAYMENT_OPTIONS, paymentBreakdown } from '@/lib/payments';
+import { getRates, peekRates } from '@/lib/rates-client';
 
 const RAZORPAY_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
 
@@ -78,7 +79,7 @@ const TERMS_TEXT = [
 function BookingInner() {
   const router = useRouter();
   const params = useSearchParams();
-  const [rates, setRates] = useState(null);
+  const [rates, setRates] = useState(() => peekRates());
   const [activeTab, setActiveTab] = useState('inclusions');
 
   const tripType = params.get('tripType') || 'airport';
@@ -112,9 +113,9 @@ function BookingInner() {
   })();
 
   useEffect(() => {
-    fetch('/api/rates')
-      .then((r) => r.json())
-      .then(setRates);
+    if (rates) return;
+    getRates().then(setRates).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Load Razorpay Checkout once (only needed for the advance / full options).
@@ -133,12 +134,16 @@ function BookingInner() {
   }, [rates, vehicleId, tripType, km, days, localPackageIdx]);
 
   const vehicle = rates?.vehicles?.[vehicleId];
-  const tripTypeLabel = TRIP_TYPES.find((t) => t.id === tripType)?.label || tripType;
+  // Airport trips over the one-way threshold are priced (and described) as one-way.
+  const pricingTripType = price?.tripType || tripType;
+  const baseTripTypeLabel = TRIP_TYPES.find((t) => t.id === tripType)?.label || tripType;
+  const tripTypeLabel =
+    tripType === 'airport' && pricingTripType === 'oneway' ? `${baseTripTypeLabel} (One Way)` : baseTripTypeLabel;
 
   const { inclusions, exclusions } = useMemo(() => {
     if (!vehicle) return { inclusions: [], exclusions: [] };
-    return buildInclusionsExclusions({ tripType, vehicle, price, localPackageIdx, gstRate: rates?.settings?.gstRate });
-  }, [tripType, vehicle, price, localPackageIdx, rates]);
+    return buildInclusionsExclusions({ tripType: pricingTripType, vehicle, price, localPackageIdx, gstRate: rates?.settings?.gstRate });
+  }, [pricingTripType, vehicle, price, localPackageIdx, rates]);
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -302,7 +307,10 @@ function BookingInner() {
     return (
       <main>
         <Header />
-        <div className="mx-auto max-w-3xl px-5 py-16 text-sm text-asphalt/50">Loading…</div>
+        <div className="mx-auto flex max-w-3xl items-center justify-center gap-2 px-5 py-24 text-sm font-semibold text-asphalt/60">
+          <span className="spin-ring text-route-teal" />
+          Preparing your booking…
+        </div>
         <Footer />
       </main>
     );
@@ -389,7 +397,7 @@ function BookingInner() {
                   </ul>
                   <div className="mt-3 flex items-center justify-between border-t border-black/10 pt-3">
                     <span className="font-display font-semibold text-asphalt">Total (incl. GST)</span>
-                    <span className="font-display text-xl font-bold text-asphalt">{formatINR(price.total)}</span>
+                    <span className="font-display text-xl font-bold text-asphalt">{formatINR(split.total)}</span>
                   </div>
                   <div className="mt-1 text-xs text-asphalt/50">
                     GST ({Math.round((price.gstRate || 0) * 100)}%) included. Choose how you’d like to pay below.

@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { TRIP_TYPES } from '@/lib/pricing';
+import { TRIP_TYPES, AIRPORT_ONEWAY_KM } from '@/lib/pricing';
+import { prefetchRates } from '@/lib/rates-client';
 import { ShieldIcon, RupeeIcon } from './Icons';
 import PlaceInput from './PlaceInput';
 import { geocodeAddress, calcRouteKm } from '@/lib/geo';
@@ -99,6 +100,16 @@ function SearchFormInner() {
   // if something needs their attention.
   const [kmStatus, setKmStatus] = useState('idle');
   const [error, setError] = useState('');
+  // Set when the user taps "Explore Cabs" while the distance is still being
+  // calculated — we then continue automatically as soon as it's ready.
+  const [pendingSubmit, setPendingSubmit] = useState(false);
+
+  // Warm up the cab list: fetch rates and the results page in the background
+  // so "Explore Cabs" feels instant.
+  useEffect(() => {
+    prefetchRates();
+    router.prefetch('/select-cars');
+  }, [router]);
 
   const usesRoute = tripType === 'airport' || tripType === 'outstation' || tripType === 'oneway';
 
@@ -166,9 +177,24 @@ function SearchFormInner() {
     setKmStatus('idle');
   }
 
+  // Continue automatically once a pending distance calculation finishes.
+  useEffect(() => {
+    if (!pendingSubmit) return;
+    if (kmStatus === 'auto') {
+      setPendingSubmit(false);
+      submitSearch();
+    } else if (kmStatus === 'error' || kmStatus === 'idle') {
+      setPendingSubmit(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingSubmit, kmStatus]);
+
   function handleSubmit(e) {
     e.preventDefault();
+    submitSearch();
+  }
 
+  function submitSearch() {
     if (!pickup.trim()) {
       setError('Please enter a pickup location.');
       return;
@@ -183,7 +209,8 @@ function SearchFormInner() {
         return;
       }
       if (kmStatus === 'calculating') {
-        setError('Still calculating distance — one moment and try again.');
+        setError('');
+        setPendingSubmit(true);
         return;
       }
       if (kmStatus !== 'auto') {
@@ -366,11 +393,26 @@ function SearchFormInner() {
         )}
       </div>
 
-      {/* Quiet status line — only appears while calculating or on error;
-          once resolved, distance/fare shows on the results page, not here. */}
-      {usesRoute && (kmStatus === 'calculating' || kmStatus === 'error') && (
-        <p className={`mt-3 text-center text-xs font-medium ${kmStatus === 'error' ? 'text-amber-dark' : 'text-asphalt/50'}`}>
-          {kmStatus === 'calculating' ? 'Calculating distance…' : "Couldn't calculate distance — try re-selecting pickup and drop."}
+      {/* Route status — a slim progress bar while calculating, a quiet
+          distance chip once ready, or a hint if it failed. */}
+      {usesRoute && kmStatus === 'calculating' && (
+        <div className="mx-auto mt-4 max-w-xs" role="status" aria-live="polite">
+          <div className="route-progress" />
+          <p className="mt-2 text-center text-xs font-medium text-asphalt/50">Finding the best route…</p>
+        </div>
+      )}
+      {usesRoute && kmStatus === 'auto' && km > 0 && (
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-xs font-semibold text-asphalt/60">
+          <span className="h-1.5 w-1.5 rounded-full bg-route-green" />
+          Route distance ≈ {km} km
+          {tripType === 'airport' && km > AIRPORT_ONEWAY_KM && (
+            <span className="font-medium text-asphalt/45">· one-way rates apply</span>
+          )}
+        </p>
+      )}
+      {usesRoute && kmStatus === 'error' && (
+        <p className="mt-4 text-center text-xs font-medium text-amber-dark">
+          Couldn’t calculate the distance — please re-select pickup and drop from the suggestions.
         </p>
       )}
 
@@ -379,9 +421,17 @@ function SearchFormInner() {
       <div className="mt-7 flex justify-center">
         <button
           type="submit"
-          className="focus-ring w-full rounded-full bg-amber px-12 py-4 text-center font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-amber-dark sm:w-auto"
+          disabled={pendingSubmit}
+          className="focus-ring inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber px-12 py-4 text-center font-display text-base font-bold uppercase tracking-wide text-white shadow-sm transition hover:bg-amber-dark active:scale-[0.99] disabled:cursor-wait disabled:opacity-90 sm:w-auto"
         >
-          Explore Cabs
+          {pendingSubmit ? (
+            <>
+              <span className="spin-ring" aria-hidden="true" />
+              Finding cabs…
+            </>
+          ) : (
+            'Explore Cabs'
+          )}
         </button>
       </div>
 

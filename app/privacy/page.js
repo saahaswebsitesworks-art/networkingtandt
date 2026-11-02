@@ -1,7 +1,12 @@
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 
-export const metadata = { title: 'Privacy Policy — Networking Tours & Travels' };
+export const metadata = {
+  title: 'Privacy Policy',
+  description:
+    'How Networking Tours & Travels collects, uses and protects your personal information when you book a cab in Bangalore.',
+  alternates: { canonical: '/privacy' },
+};
 
 export default function PrivacyPage() {
   return (

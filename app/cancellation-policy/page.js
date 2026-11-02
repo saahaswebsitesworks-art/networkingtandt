@@ -1,7 +1,12 @@
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 
-export const metadata = { title: 'Terms & Conditions — Networking Tours & Travels' };
+export const metadata = {
+  title: 'Cancellation & Refund Policy',
+  description:
+    'Cancellation and refund policy for taxi, cab and tempo traveller bookings with Networking Tours & Travels, Bangalore.',
+  alternates: { canonical: '/cancellation-policy' },
+};
 
 export default function TermsPage() {
   return (

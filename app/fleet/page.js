@@ -2,7 +2,8 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 
 export const metadata = {
-  title: 'Fleet & Seaters — Sedans, SUVs, Tempo Travellers & Buses | Networking Tours & Travels',
+  title: 'Fleet & Seaters — Sedans, SUVs, Tempo Travellers & Buses',
+  alternates: { canonical: '/fleet' },
   description:
     'Book a Swift Dzire or Etios sedan, Ertiga or Innova Crysta SUV, 12 Seater Tempo Traveller, or 21/33/50 Seater bus for outstation trips, airport transfers and group tours in Bangalore.',
 };

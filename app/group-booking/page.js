@@ -6,6 +6,7 @@ import Footer from '@/components/Footer';
 import ConfirmationCard from '@/components/ConfirmationCard';
 import { GroupIcon } from '@/components/Icons';
 import { vehiclesForTripType } from '@/lib/pricing';
+import { getRates } from '@/lib/rates-client';
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
@@ -25,8 +26,7 @@ export default function GroupBookingPage() {
   const [result, setResult] = useState(null);
 
   useEffect(() => {
-    fetch('/api/rates')
-      .then((r) => r.json())
+    getRates()
       .then((data) => {
         setRates(data);
         const options = vehiclesForTripType(data.vehicles, 'group');

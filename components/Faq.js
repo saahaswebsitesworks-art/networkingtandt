@@ -1,4 +1,4 @@
-const faqs = [
+export const faqs = [
   {
     q: 'Do you provide taxi service all over Bangalore?',
     a: 'Yes — we cover pickups and drops all over Bangalore, from the city center to the outskirts, including all major residential areas, tech parks, and both airport terminals. Just enter your pickup location on the booking page to check availability.',

@@ -8,10 +8,14 @@ import AboutSeo from '@/components/AboutSeo';
 import Faq from '@/components/Faq';
 import PopularRoutes from '@/components/PopularRoutes';
 import TravelExpertPopup from '@/components/TravelExpertPopup';
+import JsonLd from '@/components/JsonLd';
+import { faqs } from '@/components/Faq';
+import { faqJsonLd } from '@/lib/site';
 
 export default function Home() {
   return (
     <main>
+      <JsonLd data={faqJsonLd(faqs)} />
       <TravelExpertPopup />
       <Header />
 
@@ -22,7 +26,7 @@ export default function Home() {
         <HeroRoute />
         <div className="relative mx-auto max-w-5xl px-5 text-center">
           <h1 className="rise rise-2 font-display text-[1.75rem] font-bold leading-tight tracking-tight [text-wrap:balance] sm:text-4xl lg:text-5xl">
-            Karnataka&apos;s trusted taxi service
+            Trusted Taxi Service in Bangalore
           </h1>
         </div>
       </section>

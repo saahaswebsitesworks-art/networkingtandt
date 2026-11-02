@@ -1,7 +1,12 @@
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 
-export const metadata = { title: 'Terms & Conditions — Networking Tours & Travels' };
+export const metadata = {
+  title: 'Terms & Conditions',
+  description:
+    'Terms and conditions for booking taxis, cabs, tempo travellers and buses with Networking Tours & Travels, Bangalore.',
+  alternates: { canonical: '/terms' },
+};
 
 export default function TermsPage() {
   return (

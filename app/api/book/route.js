@@ -24,7 +24,11 @@ export async function POST(req) {
     const paid = body.payment?.razorpayPaymentId && split.requiresPayment;
     const paymentStatus = paid ? split.status : 'not_paid';
     const amountPaid = paid ? split.payNow : 0;
-    const balanceDue = paid ? split.balance : split.total;
+    const balanceDue = paid ? split.balance : split.baseTotal;
+    // When paid online, the fare total includes the (hidden) gateway fee so
+    // paid + balance always adds up on the customer's confirmation.
+    const price =
+      paid && body.price ? { ...body.price, total: split.total } : body.price || null;
 
     const paymentMode = !split.requiresPayment
       ? 'Pay after ride (cash / UPI to driver)'
@@ -55,7 +59,8 @@ export async function POST(req) {
       days: body.days || 1,
       km: body.km || 0,
       notes: body.notes || '',
-      price: body.price || null,
+      price,
+      gatewayFee: paid ? split.gatewayFee : 0, // internal (admin) only
       // Payment
       paymentOption: optionId,
       paymentMode,

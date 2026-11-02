@@ -40,19 +40,69 @@ export function getVehicleImage(vehicle) {
  *   vehicles: full raw vehicles array (unchanged, passed through to calculatePrice)
  *   tripType, km, days, gstRate, onSelect: unchanged
  */
-export default function VehicleCard({ group, vehicles, tripType, km, days, gstRate, onSelect }) {
+function SeatIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  );
+}
+function BagIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <rect x="4" y="7" width="16" height="13" rx="2" />
+      <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+    </svg>
+  );
+}
+function SnowIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M12 2v20M4.9 4.9l14.2 14.2M2 12h20M4.9 19.1L19.1 4.9" />
+    </svg>
+  );
+}
+
+function Chip({ icon: Icon, children }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-mist px-2.5 py-1 text-[11px] font-semibold text-asphalt/70">
+      {Icon && <Icon className="h-3.5 w-3.5 text-route-teal" />}
+      {children}
+    </span>
+  );
+}
+
+function ToggleRow({ items, activeKey, onPick }) {
+  return (
+    <div className="mt-3 inline-flex flex-wrap gap-1 rounded-full bg-mist p-1">
+      {items.map((it) => (
+        <button
+          key={it.key}
+          type="button"
+          onClick={() => onPick(it.key)}
+          className={`focus-ring rounded-full px-3 py-1 text-xs font-semibold transition ${
+            activeKey === it.key ? 'bg-white text-route-teal shadow-sm' : 'text-asphalt/55 hover:text-asphalt'
+          }`}
+        >
+          {it.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export default function VehicleCard({ group, vehicles, tripType, km, days, gstRate, onSelect, priority = false }) {
   const variants = group.variants;
   const isMultiVariant = hasMultipleVariants(group);
 
   // Default to whichever variant is actually the AC one, by content
   // (getVariantToggleLabel reads the vehicle's label, not its id — this
   // stays correct even if an id/label pair is mismatched in the data).
-  const defaultVariant =
-    variants.find((v) => getVariantToggleLabel(v) === 'AC') || variants[0];
+  const defaultVariant = variants.find((v) => getVariantToggleLabel(v) === 'AC') || variants[0];
   const [selectedVariantId, setSelectedVariantId] = useState(defaultVariant.id);
-
-  const selectedVehicle =
-    variants.find((v) => v.id === selectedVariantId) || variants[0];
+  const selectedVehicle = variants.find((v) => v.id === selectedVariantId) || variants[0];
 
   const [localPackageIdx, setLocalPackageIdx] = useState(0);
   const imageSrc = getVehicleImage(selectedVehicle);
@@ -71,86 +121,84 @@ export default function VehicleCard({ group, vehicles, tripType, km, days, gstRa
     [vehicles, selectedVehicle.id, tripType, km, days, localPackageIdx, gstRate]
   );
 
+  const enquiry = !!price?.enquiryOnly;
+  const variantType = getVariantToggleLabel(selectedVehicle);
+  const isAc = variantType === 'AC' || (!enquiry && variantType !== 'Non-AC');
+
   return (
-    <div className="flex flex-col justify-between gap-4 rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
+    <div className="group flex flex-col gap-4 rounded-2xl border border-black/5 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-route-teal/20 hover:shadow-ticket sm:flex-row sm:items-center sm:p-5">
       <div className="flex flex-1 gap-4">
-        <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-2xl bg-mist p-2 sm:h-24 sm:w-32">
+        <div className="relative h-24 w-32 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-mist to-white sm:h-28 sm:w-40">
           <Image
             src={imageSrc}
             alt={selectedVehicle.label}
             fill
-            sizes="128px"
-            className="object-contain"
+            sizes="(min-width: 640px) 160px, 128px"
+            priority={priority}
+            className="object-contain p-2 transition duration-300 group-hover:scale-105"
           />
-        </div>
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-display text-lg font-bold text-asphalt">{getGroupLabel(group)}</span>
-            <span className="rounded-full bg-mist px-2 py-0.5 text-[11px] font-semibold text-route-teal">
-              {selectedVehicle.seats} seats
+          {enquiry && (
+            <span className="absolute left-1.5 top-1.5 rounded-full bg-asphalt/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+              Group
             </span>
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <h3 className="font-display text-lg font-bold leading-tight text-asphalt">{getGroupLabel(group)}</h3>
+          {selectedVehicle.subLabel && (
+            <p className="mt-0.5 truncate text-sm text-asphalt/50">{selectedVehicle.subLabel}</p>
+          )}
+
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {selectedVehicle.seats ? <Chip icon={SeatIcon}>{selectedVehicle.seats} seats</Chip> : null}
+            {selectedVehicle.bags ? <Chip icon={BagIcon}>{selectedVehicle.bags} bags</Chip> : null}
+            {isAc ? <Chip icon={SnowIcon}>AC</Chip> : variantType === 'Non-AC' ? <Chip>Non-AC</Chip> : null}
           </div>
 
           {isMultiVariant && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {variants.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => setSelectedVariantId(v.id)}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                    selectedVariantId === v.id
-                      ? 'border-route-teal bg-route-teal/10 text-route-teal'
-                      : 'border-black/10 text-asphalt/60 hover:border-asphalt/30'
-                  }`}
-                >
-                  {getVariantToggleLabel(v)}
-                </button>
-              ))}
-            </div>
+            <ToggleRow
+              items={variants.map((v) => ({ key: v.id, label: getVariantToggleLabel(v) }))}
+              activeKey={selectedVariantId}
+              onPick={setSelectedVariantId}
+            />
           )}
 
-          <div className="mt-1 text-sm text-asphalt/50">{selectedVehicle.subLabel}</div>
-
-          {tripType === 'local' && selectedVehicle.local?.packages?.length > 1 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {selectedVehicle.local.packages.map((p, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setLocalPackageIdx(idx)}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                    localPackageIdx === idx
-                      ? 'border-route-teal bg-route-teal/10 text-route-teal'
-                      : 'border-black/10 text-asphalt/60 hover:border-asphalt/30'
-                  }`}
-                >
-                  {p.hrs} hrs / {p.km} km
-                </button>
-              ))}
-            </div>
+          {tripType === 'local' && !enquiry && selectedVehicle.local?.packages?.length > 1 && (
+            <ToggleRow
+              items={selectedVehicle.local.packages.map((p, idx) => ({ key: idx, label: `${p.hrs} hrs / ${p.km} km` }))}
+              activeKey={localPackageIdx}
+              onPick={setLocalPackageIdx}
+            />
           )}
 
           {price?.error && <p className="mt-2 text-xs font-medium text-amber-dark">{price.error}</p>}
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-        {price?.enquiryOnly ? (
-          <span className="text-sm font-semibold text-asphalt/60">Price on request</span>
+      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/5 pt-3 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
+        {enquiry ? (
+          <div className="sm:text-right">
+            <span className="font-display text-xl font-extrabold text-route-teal">Enquiry</span>
+            <span className="block text-[11px] text-asphalt/45">Best quote on call</span>
+          </div>
         ) : price?.subtotal !== undefined ? (
-          <>
-            <span className="font-display text-2xl font-extrabold text-asphalt">{formatINR(price.subtotal)}</span>
-            <span className="text-[11px] text-asphalt/40">+ GST · choose payment at checkout</span>
-          </>
-        ) : null}
+          <div className="sm:text-right">
+            <span className="font-display text-2xl font-extrabold tracking-tight text-asphalt">{formatINR(price.subtotal)}</span>
+            <span className="block text-[11px] text-asphalt/45">+ GST · pay now or later</span>
+          </div>
+        ) : (
+          <span />
+        )}
         <button
           type="button"
           disabled={!!price?.error}
           onClick={() => onSelect({ vehicleId: selectedVehicle.id, localPackageIdx, price })}
-          className="focus-ring rounded-full bg-amber px-6 py-2.5 text-sm font-bold text-white hover:bg-amber-dark disabled:opacity-40"
+          className={`focus-ring rounded-full px-6 py-2.5 text-sm font-bold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-40 ${
+            enquiry ? 'bg-route-teal hover:bg-route-teal/90' : 'bg-amber hover:bg-amber-dark'
+          }`}
         >
-          {price?.enquiryOnly ? 'Request Quote' : 'Select Car'}
+          {enquiry ? 'Send Enquiry' : 'Select Cab'}
         </button>
       </div>
     </div>

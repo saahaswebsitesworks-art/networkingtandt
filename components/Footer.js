@@ -1,5 +1,3 @@
-'use client';
-
 const PHONE = process.env.NEXT_PUBLIC_BUSINESS_PHONE || '+917975630631';
 const EMAIL = process.env.NEXT_PUBLIC_BUSINESS_EMAIL || 'networkingtoursandtravels@gmail.com';
 
@@ -316,6 +314,30 @@ function areaKeyword(index) {
   return index % 2 === 0 ? 'Taxi' : 'Cab';
 }
 
+// Kept as a light list (not imported from lib/seo-pages) so the footer never
+// pulls the landing-page copy into client bundles.
+const SERVICE_LINKS = [
+  ['/airport-taxi-bangalore', 'Airport Taxi Bangalore'],
+  ['/local-taxi-bangalore', 'Local Cab Rental'],
+  ['/outstation-cabs-bangalore', 'Outstation Cabs'],
+  ['/one-way-taxi-bangalore', 'One Way Taxi'],
+  ['/tempo-traveller-bangalore', 'Tempo Traveller on Rent'],
+  ['/bus-rental-bangalore', 'Mini Bus & Bus Rental'],
+];
+const ROUTE_LINKS = [
+  ['mysore', 'Mysore'],
+  ['coorg', 'Coorg'],
+  ['ooty', 'Ooty'],
+  ['chikmagalur', 'Chikmagalur'],
+  ['tirupati', 'Tirupati'],
+  ['chennai', 'Chennai'],
+  ['hyderabad', 'Hyderabad'],
+  ['munnar', 'Munnar'],
+  ['murudeshwar', 'Murudeshwar'],
+  ['adiyogi-chikkaballapur', 'Adiyogi'],
+  ['nandi-hills', 'Nandi Hills'],
+];
+
 const TRUST_BADGES = [
   { icon: '', label: 'Live GPS Tracking' },
   { icon: '', label: 'Clean, Sanitized Cabs' },
@@ -408,6 +430,37 @@ export default function Footer() {
             <li><a className="hover:text-white" href="/privacy">Privacy Policy</a></li>
             <li><a className="hover:text-white" href="/cancellation-policy">Cancellation &amp; Refunds</a></li>
           </ul>
+        </div>
+      </div>
+
+      <div className="border-t border-white/15">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-10 sm:grid-cols-3">
+          <div>
+            <div className="font-display text-xs font-bold uppercase tracking-wide text-white/60">Our Services</div>
+            <ul className="mt-4 space-y-2 text-sm text-white/80">
+              {SERVICE_LINKS.map(([href, label]) => (
+                <li key={href}>
+                  <a href={href} className="hover:text-white hover:underline">
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="sm:col-span-2">
+            <div className="font-display text-xs font-bold uppercase tracking-wide text-white/60">
+              Popular Outstation Cabs
+            </div>
+            <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm text-white/80 lg:grid-cols-3">
+              {ROUTE_LINKS.map(([slug, city]) => (
+                <li key={slug}>
+                  <a href={`/bangalore-to-${slug}-cab`} className="hover:text-white hover:underline">
+                    Bangalore to {city} Cab
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
 

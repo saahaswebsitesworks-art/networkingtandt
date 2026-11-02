@@ -3,9 +3,12 @@ import { NextResponse } from 'next/server';
 // Keyless driving-distance calculation. The browser posts an ordered list of
 // points ({ lat, lng }) and we return total road distance in km.
 //
-// We try two free, no-API-key OpenStreetMap routing engines in order:
+// We query two free, no-API-key OpenStreetMap routing engines IN PARALLEL:
 //   1. Valhalla  (valhalla1.openstreetmap.de) — POST, usually more accurate
-//   2. OSRM demo (router.project-osrm.org)     — GET, reliable fallback
+//   2. OSRM demo (router.project-osrm.org)     — GET, usually faster
+// Valhalla's answer is preferred if it arrives within a short grace window;
+// otherwise whichever engine answers first wins. Results are cached in memory
+// so repeat searches for the same route are instant.
 //
 // Straight OSM routing tends to slightly under-count vs real driving (it
 // doesn't know about diversions, one-ways taken the long way, tolls, etc.),
@@ -14,7 +17,38 @@ import { NextResponse } from 'next/server';
 
 const VALHALLA_URL = 'https://valhalla1.openstreetmap.de/route';
 const OSRM_URL = 'https://router.project-osrm.org';
-const TIMEOUT_MS = 6000;
+const TIMEOUT_MS = 5000;
+// How long to wait for Valhalla after OSRM has already answered.
+const PREFER_VALHALLA_MS = 600;
+
+const cache = new Map(); // key -> rawKm
+const CACHE_MAX = 500;
+
+function cacheKey(points) {
+  return points.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join('|');
+}
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function fastestRoute(points) {
+  const valhalla = viaValhalla(points);
+  const osrm = viaOsrm(points);
+  // Avoid unhandled rejections for whichever one we end up ignoring.
+  valhalla.catch(() => {});
+  osrm.catch(() => {});
+
+  const first = await Promise.any([
+    valhalla.then((km) => ({ km, src: 'valhalla' })),
+    osrm.then((km) => ({ km, src: 'osrm' })),
+  ]);
+  if (first.src === 'valhalla') return first.km;
+
+  // OSRM won — give Valhalla a brief moment since it tends to be more accurate.
+  const late = await Promise.race([valhalla.catch(() => null), sleep(PREFER_VALHALLA_MS).then(() => null)]);
+  return typeof late === 'number' ? late : first.km;
+}
 
 function withTimeout(promise, ms, controller) {
   const t = setTimeout(() => controller.abort(), ms);
@@ -74,18 +108,19 @@ export async function POST(req) {
     return NextResponse.json({ ok: false, error: 'Need at least a pickup and a drop' }, { status: 400 });
   }
 
-  let rawKm = null;
-  try {
-    rawKm = await viaValhalla(points);
-  } catch {
+  const key = cacheKey(points);
+  let rawKm = cache.get(key) ?? null;
+  if (rawKm === null) {
     try {
-      rawKm = await viaOsrm(points);
+      rawKm = await fastestRoute(points);
     } catch {
       return NextResponse.json(
         { ok: false, error: 'Could not calculate distance for this route right now' },
         { status: 502 }
       );
     }
+    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
+    cache.set(key, rawKm);
   }
 
   const buffer = Number(process.env.DISTANCE_BUFFER);

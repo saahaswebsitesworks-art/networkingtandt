@@ -142,3 +142,100 @@ body {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---- Cab list loader & entrance ---- */
+
+/* Shimmering placeholder blocks */
+.skeleton {
+  background: linear-gradient(90deg, #EEF3F6 0%, #F8FAFB 40%, #EEF3F6 80%);
+  background-size: 200% 100%;
+  animation: ntt-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes ntt-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* Car drives across, road markings scroll, wheels spin, body bobs */
+.cab-drive {
+  animation: ntt-drive 2.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+@keyframes ntt-drive {
+  0% { left: -120px; }
+  100% { left: 100%; }
+}
+.cab-bounce {
+  animation: ntt-bounce 0.35s ease-in-out infinite alternate;
+}
+@keyframes ntt-bounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-1.5px); }
+}
+.cab-wheel {
+  animation: ntt-spin 0.45s linear infinite;
+  transform-box: view-box;
+}
+@keyframes ntt-spin {
+  to { transform: rotate(360deg); }
+}
+.cab-road {
+  background-image: linear-gradient(90deg, #ffffff 0 50%, transparent 50% 100%);
+  background-size: 28px 2px;
+  opacity: 0.7;
+  animation: ntt-road 0.5s linear infinite;
+}
+@keyframes ntt-road {
+  to { transform: translate(-28px, -50%); }
+}
+.cab-dots i {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: #0B84C4;
+  animation: ntt-dot 1s ease-in-out infinite;
+}
+.cab-dots i:nth-child(2) { animation-delay: 0.15s; }
+.cab-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes ntt-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+
+/* Cards fade/slide in one after another once loaded */
+.card-in {
+  animation: ntt-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Small inline spinner (buttons, status lines) */
+.spin-ring {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: ntt-spin 0.7s linear infinite;
+}
+
+/* Indeterminate progress bar for route calculation */
+.route-progress {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(11, 132, 196, 0.12);
+}
+.route-progress::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0B84C4, #2FBF8F);
+  animation: ntt-progress 1.1s ease-in-out infinite;
+}
+@keyframes ntt-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
