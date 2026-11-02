@@ -8,7 +8,7 @@ export default function Header() {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
         <a href="/" className="flex items-center gap-3">
           <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full shadow-glow">
-            <Image src="/images/logo.jpeg" alt="Networking Tours & Travels" fill sizes="64px" className="object-cover" />
+            <Image src="/images/logo.webp" alt="Networking Tours & Travels" fill sizes="64px" priority className="object-cover" />
           </span>
           <span className="leading-tight">
             <span className="block font-display text-base font-bold tracking-tight text-asphalt sm:text-lg">

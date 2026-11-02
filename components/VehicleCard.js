@@ -6,21 +6,21 @@ import { calculatePrice, formatINR } from '@/lib/pricing';
 import { hasMultipleVariants, getGroupLabel, getVariantToggleLabel } from '@/lib/vehicleGrouping';
 
 export const VEHICLE_IMAGE_MAP = {
-  sedan: '/images/sedan.jpeg',
-  suv: '/images/suv.jpeg',
-  innova: '/images/innovacrysta.jpeg',
-  innovacrysta: '/images/innovacrysta.jpeg',
-  crysta: '/images/innovacrysta.jpeg',
-  tt: '/images/tt.jpeg',
-  traveller: '/images/tt.jpeg',
-  tempo: '/images/tt.jpeg',
-  bus: '/images/bus.jpeg',
+  sedan: '/images/sedan.webp',
+  suv: '/images/suv.webp',
+  innova: '/images/innovacrysta.webp',
+  innovacrysta: '/images/innovacrysta.webp',
+  crysta: '/images/innovacrysta.webp',
+  tt: '/images/tt.webp',
+  traveller: '/images/tt.webp',
+  tempo: '/images/tt.webp',
+  bus: '/images/bus.webp',
 };
 
 export function getVehicleImage(vehicle) {
   const key = (vehicle.id || vehicle.type || vehicle.label || '').toLowerCase();
   const match = Object.keys(VEHICLE_IMAGE_MAP).find((k) => key.includes(k));
-  return VEHICLE_IMAGE_MAP[match] || '/images/sedan.jpeg';
+  return VEHICLE_IMAGE_MAP[match] || '/images/sedan.webp';
 }
 
 // (toggle-button labels are now derived per-vehicle via getVariantToggleLabel,
