@@ -320,7 +320,7 @@ const TRUST_BADGES = [
   { icon: '', label: 'Live GPS Tracking' },
   { icon: '', label: 'Clean, Sanitized Cabs' },
   { icon: '', label: 'Verified Drivers' },
-  { icon: '', label: 'Flexible Payment: 0 / 25% / 100% Advance' },
+  { icon: '', label: 'Flexible Payment: 100% / 25% / 0 Advance' },
 ];
 
 export default function Footer() {

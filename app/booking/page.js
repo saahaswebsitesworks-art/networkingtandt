@@ -65,7 +65,7 @@ const FACILITIES_TEXT = [
   'Verified, professional drivers',
   'Clean, sanitized cabs',
   '24x7 customer support',
-  'Flexible payment: ₹0 / 25% / 100% advance',
+  'Flexible payment: 100% / 25% / ₹0 advance',
 ];
 
 const TERMS_TEXT = [
@@ -144,7 +144,7 @@ function BookingInner() {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
-  const [paymentOption, setPaymentOption] = useState('later');
+  const [paymentOption, setPaymentOption] = useState('full');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
