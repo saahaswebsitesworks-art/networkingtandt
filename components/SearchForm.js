@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { TRIP_TYPES, AIRPORT_ONEWAY_KM } from '@/lib/pricing';
+import { TRIP_TYPES, AIRPORT_ZONE_RADIUS_KM, isOutsideAirportZone } from '@/lib/pricing';
 import { prefetchRates } from '@/lib/rates-client';
 import { ShieldIcon, RupeeIcon } from './Icons';
 import PlaceInput from './PlaceInput';
@@ -112,6 +112,8 @@ function SearchFormInner() {
   }, [router]);
 
   const usesRoute = tripType === 'airport' || tripType === 'outstation' || tripType === 'oneway';
+  // Airport trips with a pickup/drop beyond the MG Road radius are one-way.
+  const outsideZone = tripType === 'airport' && isOutsideAirportZone([pickupPlace, dropPlace]);
 
   // Silently resolve any pre-filled pickup/drop text (from Popular Routes
   // links) into map coordinates, without forcing the user to re-pick from
@@ -241,6 +243,7 @@ function SearchFormInner() {
       km: usesRoute ? String(km) : '0',
       stops: JSON.stringify(stopAddresses),
       routePts: JSON.stringify(routePts),
+      zone: outsideZone ? 'out' : 'in',
     });
     router.push(`/select-cars?${searchParams.toString()}`);
   }
@@ -405,8 +408,8 @@ function SearchFormInner() {
         <p className="mt-4 flex items-center justify-center gap-1.5 text-xs font-semibold text-asphalt/60">
           <span className="h-1.5 w-1.5 rounded-full bg-route-green" />
           Route distance ≈ {km} km
-          {tripType === 'airport' && km > AIRPORT_ONEWAY_KM && (
-            <span className="font-medium text-asphalt/45">· one-way rates apply</span>
+          {outsideZone && (
+            <span className="font-medium text-asphalt/45">· beyond {AIRPORT_ZONE_RADIUS_KM} km of MG Road, one-way rates apply</span>
           )}
         </p>
       )}

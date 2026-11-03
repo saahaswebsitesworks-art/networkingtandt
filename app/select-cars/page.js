@@ -13,7 +13,7 @@ import {
   calculatePrice,
   formatINR,
   isEnquiryVehicle,
-  AIRPORT_ONEWAY_KM,
+  AIRPORT_ZONE_RADIUS_KM,
 } from '@/lib/pricing';
 import { groupVehicles, getGroupLabel } from '@/lib/vehicleGrouping';
 import { getRates, peekRates } from '@/lib/rates-client';
@@ -34,6 +34,7 @@ function SelectCarsInner() {
   const time = params.get('time') || '';
   const returnDate = params.get('returnDate') || '';
   const km = Number(params.get('km')) || 0;
+  const outsideZone = params.get('zone') === 'out';
   const stops = (() => {
     try {
       return JSON.parse(params.get('stops') || '[]');
@@ -64,7 +65,7 @@ function SelectCarsInner() {
   }, []);
 
   const tripTypeLabel = TRIP_TYPES.find((t) => t.id === tripType)?.label || tripType;
-  const onewayRate = tripType === 'airport' && km > AIRPORT_ONEWAY_KM;
+  const onewayRate = tripType === 'airport' && outsideZone;
 
   // Regular cabs for this trip type, plus every group vehicle (mini bus / bus)
   // listed separately as "on enquiry" so customers can request a quote here.
@@ -118,7 +119,7 @@ function SelectCarsInner() {
           </p>
           {onewayRate && (
             <p className="mt-2 inline-flex rounded-full bg-route-teal/10 px-3 py-1 text-xs font-semibold text-route-teal">
-              Over {AIRPORT_ONEWAY_KM} km — priced at one-way drop rates
+              Beyond {AIRPORT_ZONE_RADIUS_KM} km of MG Road — priced at one-way drop rates
             </p>
           )}
         </div>
@@ -143,6 +144,7 @@ function SelectCarsInner() {
                   vehicleId: primary.id,
                   tripType,
                   km,
+                  outsideZone,
                   days,
                   localPackageIdx: 0,
                   gstRate: rates.settings?.gstRate,
@@ -218,6 +220,7 @@ function SelectCarsInner() {
                           vehicles={rates.vehicles}
                           tripType={tripType}
                           km={km}
+                          outsideZone={outsideZone}
                           days={days}
                           gstRate={rates.settings?.gstRate}
                           onSelect={handleSelect}

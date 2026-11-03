@@ -93,7 +93,7 @@ function ToggleRow({ items, activeKey, onPick }) {
   );
 }
 
-export default function VehicleCard({ group, vehicles, tripType, km, days, gstRate, onSelect, priority = false }) {
+export default function VehicleCard({ group, vehicles, tripType, km, outsideZone = false, days, gstRate, onSelect, priority = false }) {
   const variants = group.variants;
   const isMultiVariant = hasMultipleVariants(group);
 
@@ -114,11 +114,12 @@ export default function VehicleCard({ group, vehicles, tripType, km, days, gstRa
         vehicleId: selectedVehicle.id,
         tripType,
         km,
+        outsideZone,
         days,
         localPackageIdx,
         gstRate,
       }),
-    [vehicles, selectedVehicle.id, tripType, km, days, localPackageIdx, gstRate]
+    [vehicles, selectedVehicle.id, tripType, km, outsideZone, days, localPackageIdx, gstRate]
   );
 
   const enquiry = !!price?.enquiryOnly;

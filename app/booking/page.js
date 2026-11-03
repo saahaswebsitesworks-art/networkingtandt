@@ -90,6 +90,7 @@ function BookingInner() {
   const time = params.get('time') || '';
   const returnDate = params.get('returnDate') || '';
   const km = Number(params.get('km')) || 0;
+  const outsideZone = params.get('zone') === 'out';
   const localPackageIdx = Number(params.get('localPackageIdx')) || 0;
   const stops = (() => {
     try {
@@ -130,8 +131,8 @@ function BookingInner() {
 
   const price = useMemo(() => {
     if (!rates) return null;
-    return calculatePrice({ vehicles: rates.vehicles, vehicleId, tripType, km, days, localPackageIdx, gstRate: rates.settings?.gstRate });
-  }, [rates, vehicleId, tripType, km, days, localPackageIdx]);
+    return calculatePrice({ vehicles: rates.vehicles, vehicleId, tripType, km, outsideZone, days, localPackageIdx, gstRate: rates.settings?.gstRate });
+  }, [rates, vehicleId, tripType, km, outsideZone, days, localPackageIdx]);
 
   const vehicle = rates?.vehicles?.[vehicleId];
   // Airport trips over the one-way threshold are priced (and described) as one-way.
