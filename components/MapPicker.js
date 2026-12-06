@@ -3,36 +3,54 @@
 import { useEffect, useRef, useState } from 'react';
 import { reverseGeocode, BLR_CENTER, getDevicePosition, TARGET_ACCURACY_M } from '@/lib/geo';
 
-// Leaflet is loaded from a CDN only when the map is opened, so it adds
-// nothing to the normal page load. Tiles come from OpenStreetMap (keyless).
-const LEAFLET_VERSION = '1.9.4';
-const LEAFLET_CSS = `https://unpkg.com/leaflet@${LEAFLET_VERSION}/dist/leaflet.css`;
-const LEAFLET_JS = `https://unpkg.com/leaflet@${LEAFLET_VERSION}/dist/leaflet.js`;
+// MapLibre GL is loaded from a CDN only when the map is opened, so it adds
+// nothing to the normal page load. The basemap is OpenFreeMap's "liberty"
+// style: OpenStreetMap data as crisp vector tiles, with no API key, no billing
+// account and no usage limits.
+const MAPLIBRE_VERSION = '4.7.1';
+const MAPLIBRE_CSS = `https://unpkg.com/maplibre-gl@${MAPLIBRE_VERSION}/dist/maplibre-gl.css`;
+const MAPLIBRE_JS = `https://unpkg.com/maplibre-gl@${MAPLIBRE_VERSION}/dist/maplibre-gl.js`;
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 
-let leafletPromise = null;
-function loadLeaflet() {
+let maplibrePromise = null;
+function loadMapLibre() {
   if (typeof window === 'undefined') return Promise.reject(new Error('no window'));
-  if (window.L) return Promise.resolve(window.L);
-  if (leafletPromise) return leafletPromise;
-  leafletPromise = new Promise((resolve, reject) => {
-    if (!document.querySelector(`link[href="${LEAFLET_CSS}"]`)) {
+  if (window.maplibregl) return Promise.resolve(window.maplibregl);
+  if (maplibrePromise) return maplibrePromise;
+  maplibrePromise = new Promise((resolve, reject) => {
+    if (!document.querySelector(`link[href="${MAPLIBRE_CSS}"]`)) {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.href = LEAFLET_CSS;
+      link.href = MAPLIBRE_CSS;
       document.head.appendChild(link);
     }
     const script = document.createElement('script');
-    script.src = LEAFLET_JS;
+    script.src = MAPLIBRE_JS;
     script.async = true;
-    script.onload = () => resolve(window.L);
+    script.onload = () => resolve(window.maplibregl);
     script.onerror = () => {
-      leafletPromise = null;
+      maplibrePromise = null;
       reject(new Error('Could not load the map'));
     };
     document.body.appendChild(script);
   });
-  return leafletPromise;
+  return maplibrePromise;
 }
+
+// GeoJSON polygon approximating a circle of `radius` metres around a point.
+function circlePolygon(lat, lng, radius, steps = 64) {
+  const coords = [];
+  const dLat = radius / 111320;
+  const dLng = radius / (111320 * Math.cos((lat * Math.PI) / 180));
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * 2 * Math.PI;
+    coords.push([lng + dLng * Math.cos(a), lat + dLat * Math.sin(a)]);
+  }
+  return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [coords] }, properties: {} };
+}
+
+const ZOOM_AREA = 15.5; // neighbourhood view
+const ZOOM_EXACT = 17.5; // building-level view
 
 /**
  * Full-screen "pick on map" sheet. The pin stays fixed in the centre; the
@@ -50,7 +68,6 @@ export default function MapPicker({ title = 'Choose on map', initial, hint: init
   const mapEl = useRef(null);
   const mapRef = useRef(null);
   const reqRef = useRef(0);
-  const circleRef = useRef(null);
   const [hint, setHint] = useState(initialHint || '');
   const [locating, setLocating] = useState(false);
   const [place, setPlace] = useState(null);
@@ -64,28 +81,62 @@ export default function MapPicker({ title = 'Choose on map', initial, hint: init
     async function lookup(lat, lng) {
       const id = ++reqRef.current;
       setResolving(true);
-      const p = await reverseGeocode(lat, lng);
+      let p;
+      try {
+        p = await reverseGeocode(lat, lng);
+      } catch {
+        p = { address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, lat, lng };
+      }
       if (id === reqRef.current && !cancelled) {
         setPlace(p);
         setResolving(false);
       }
     }
 
-    loadLeaflet()
-      .then((L) => {
+    loadMapLibre()
+      .then((maplibregl) => {
         if (cancelled || !mapEl.current) return;
-        const map = L.map(mapEl.current, { zoomControl: false }).setView([start.lat, start.lng], start.accuracy ? 18 : 16);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          attribution: '&copy; OpenStreetMap contributors',
-        }).addTo(map);
-        L.control.zoom({ position: 'bottomright' }).addTo(map);
+        const map = new maplibregl.Map({
+          container: mapEl.current,
+          style: MAP_STYLE,
+          center: [start.lng, start.lat],
+          zoom: start.address || start.accuracy ? ZOOM_EXACT : ZOOM_AREA,
+          maxZoom: 19.5,
+          pitchWithRotate: false,
+          dragRotate: false,
+          touchPitch: false,
+          attributionControl: { compact: true },
+        });
+        map.touchZoomRotate.disableRotation();
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
         map.on('moveend', () => {
           const c = map.getCenter();
           lookup(c.lat, c.lng);
         });
+        let loaded = false;
+        map.on('load', () => {
+          loaded = true;
+          map.addSource('accuracy', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+          map.addLayer({
+            id: 'accuracy-fill',
+            type: 'fill',
+            source: 'accuracy',
+            paint: { 'fill-color': '#2563EB', 'fill-opacity': 0.12 },
+          });
+          map.addLayer({
+            id: 'accuracy-line',
+            type: 'line',
+            source: 'accuracy',
+            paint: { 'line-color': '#2563EB', 'line-width': 1 },
+          });
+          if (start.accuracy) showAccuracy(start);
+        });
+        map.on('error', (e) => {
+          // Tile hiccups are retried by MapLibre; only surface a failed style load.
+          if (!loaded && !cancelled) setError('Could not load the map. Check your connection.');
+          console.warn('Map error', e?.error);
+        });
         mapRef.current = map;
-        if (start.accuracy) showAccuracy(start);
         lookup(start.lat, start.lng);
       })
       .catch((e) => !cancelled && setError(e.message));
@@ -112,17 +163,8 @@ export default function MapPicker({ title = 'Choose on map', initial, hint: init
 
   // Draw (or move) the blue circle showing how far off the GPS fix may be.
   function showAccuracy(fix) {
-    const L = window.L;
-    const map = mapRef.current;
-    if (!L || !map) return;
-    circleRef.current?.remove();
-    circleRef.current = L.circle([fix.lat, fix.lng], {
-      radius: fix.accuracy,
-      color: '#2563EB',
-      weight: 1,
-      fillOpacity: 0.12,
-      interactive: false,
-    }).addTo(map);
+    const src = mapRef.current?.getSource('accuracy');
+    if (src) src.setData(circlePolygon(fix.lat, fix.lng, fix.accuracy));
   }
 
   function locateMe() {
@@ -132,7 +174,7 @@ export default function MapPicker({ title = 'Choose on map', initial, hint: init
     setLocating(true);
     getDevicePosition()
       .then((fix) => {
-        mapRef.current?.setView([fix.lat, fix.lng], 18);
+        mapRef.current?.flyTo({ center: [fix.lng, fix.lat], zoom: ZOOM_EXACT, duration: 800 });
         showAccuracy(fix);
         setHint(
           fix.accuracy > TARGET_ACCURACY_M
@@ -164,6 +206,12 @@ export default function MapPicker({ title = 'Choose on map', initial, hint: init
 
       <div className="relative flex-1">
         <div ref={mapEl} className="absolute inset-0" />
+        {/* Live address under the pin */}
+        <div className="absolute left-3 right-3 top-3 z-[500] rounded-lg border border-black/15 bg-white px-3 py-2.5 shadow-sm">
+          <p className="truncate text-sm text-asphalt">
+            {resolving ? <span className="text-asphalt/50">Finding address…</span> : place?.address || '—'}
+          </p>
+        </div>
         {/* Fixed centre pin */}
         <div className="pointer-events-none absolute left-1/2 top-1/2 z-[500] -translate-x-1/2 -translate-y-full">
           <svg width="36" height="36" viewBox="0 0 24 24" className="drop-shadow-md">
@@ -176,33 +224,30 @@ export default function MapPicker({ title = 'Choose on map', initial, hint: init
           onClick={locateMe}
           aria-label="Go to my location"
           disabled={locating}
-          className="disabled:opacity-60 focus-ring absolute bottom-24 right-3 z-[500] flex h-10 w-10 items-center justify-center rounded-full bg-white text-asphalt shadow-md"
+          className="disabled:opacity-60 focus-ring absolute bottom-10 right-3 z-[500] flex h-10 w-10 items-center justify-center rounded-full bg-white text-asphalt shadow-md"
         >
           <LocateIcon />
         </button>
         {hint && !error && (
-          <div className="absolute left-3 right-3 top-3 z-[500] rounded-lg bg-white px-3 py-2 text-sm text-asphalt shadow">
+          <div className="absolute left-3 right-3 top-[3.75rem] z-[500] rounded-lg bg-white/95 px-3 py-2 text-xs text-asphalt shadow">
             {hint}
           </div>
         )}
         {error && (
-          <div className="absolute left-3 right-3 top-3 z-[500] rounded-lg bg-white px-3 py-2 text-sm text-red-600 shadow">
+          <div className="absolute left-3 right-3 top-[3.75rem] z-[500] rounded-lg bg-white/95 px-3 py-2 text-xs text-red-600 shadow">
             {error}
           </div>
         )}
       </div>
 
-      <div className="border-t border-black/10 bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-        <p className="mb-3 min-h-[2.5rem] text-sm leading-snug text-asphalt">
-          {resolving ? <span className="text-asphalt/50">Finding address…</span> : place?.address}
-        </p>
+      <div className="bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         <button
           type="button"
           disabled={resolving || !place}
           onClick={() => onConfirm(place)}
-          className="focus-ring w-full rounded-xl bg-route-teal py-3 text-sm font-semibold text-white disabled:opacity-50"
+          className="focus-ring w-full rounded-lg bg-route-teal py-3.5 text-base font-semibold text-white disabled:opacity-50"
         >
-          Confirm location
+          Confirm Location
         </button>
       </div>
     </div>

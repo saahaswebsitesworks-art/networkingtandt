@@ -142,6 +142,27 @@ export default function PlaceInput({
     setMapOpen(true);
   }
 
+  // "MAP" on a suggestion: open the map centred on that place so the user can
+  // nudge the pin onto the exact building/gate before confirming.
+  async function openMapFor(s) {
+    requestIdRef.current++;
+    clearTimeout(debounceRef.current);
+    setOpen(false);
+    setLoading(false);
+    setActive(-1);
+    setMapHint('');
+    let start = { address: s.address, lat: s.lat, lng: s.lng };
+    if (s.refine) {
+      try {
+        start = { address: s.address, ...(await refinePlace(s)) };
+      } catch {
+        /* keep the approximate centre */
+      }
+    }
+    setLastPlace(start);
+    setMapOpen(true);
+  }
+
   async function handleSelect(s) {
     requestIdRef.current++; // ignore any search still in flight
     clearTimeout(debounceRef.current);
@@ -234,25 +255,40 @@ export default function PlaceInput({
             const name = s.name || first;
             const detail = s.name ? s.detail : rest.join(', ');
             return (
-              <button
+              <div
                 key={`${s.address}-${i}`}
-                type="button"
-                onClick={() => handleSelect(s)}
                 onMouseEnter={() => setActive(i)}
-                className={`block w-full border-b border-black/5 px-3 py-2 text-left last:border-b-0 ${
+                className={`flex items-stretch border-b border-black/5 last:border-b-0 ${
                   i === active ? 'bg-mist' : 'hover:bg-mist'
                 }`}
               >
-                <span className="block text-sm font-medium text-asphalt">{name}</span>
-                {detail && <span className="block text-xs leading-snug text-asphalt/60">{detail}</span>}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelect(s)}
+                  className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left"
+                >
+                  <PinIcon className="shrink-0 text-asphalt/40" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-asphalt">{name}</span>
+                    {detail && <span className="block truncate text-xs leading-snug text-asphalt/50">{detail}</span>}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openMapFor(s)}
+                  aria-label={`Adjust ${name} on map`}
+                  className="my-2 shrink-0 border-l border-black/10 px-3 text-xs font-semibold tracking-wide text-route-teal hover:bg-white"
+                >
+                  MAP
+                </button>
+              </div>
             );
           })}
         </div>
       )}
       {mapOpen && (
         <MapPicker
-          title={mapTitle || placeholder || 'Choose on map'}
+          title="Move map to adjust location"
           initial={lastPlace}
           hint={mapHint}
           onClose={() => setMapOpen(false)}
@@ -263,5 +299,13 @@ export default function PlaceInput({
         />
       )}
     </div>
+  );
+}
+
+function PinIcon(props) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+      <path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" />
+    </svg>
   );
 }
