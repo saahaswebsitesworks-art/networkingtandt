@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { reverseGeocode, BLR_CENTER } from '@/lib/geo';
+import { reverseGeocode, BLR_CENTER, getDevicePosition } from '@/lib/geo';
 
 // Leaflet is loaded from a CDN only when the map is opened, so it adds
 // nothing to the normal page load. Tiles come from OpenStreetMap (keyless).
@@ -106,11 +106,15 @@ export default function MapPicker({ title = 'Choose on map', initial, onConfirm,
 
   function locateMe() {
     if (!navigator.geolocation || !mapRef.current) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => mapRef.current?.setView([pos.coords.latitude, pos.coords.longitude], 17),
-      () => setError('Could not get your location. Please allow location access.'),
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+    getDevicePosition()
+      .then((pos) => mapRef.current?.setView([pos.coords.latitude, pos.coords.longitude], 17))
+      .catch((err) =>
+        setError(
+          err?.code === 1
+            ? 'Location access is blocked. Please allow it in your browser settings.'
+            : 'Could not get your location. Turn on device location and try again.'
+        )
+      );
   }
 
   return (

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { searchPlaces, refinePlace, reverseGeocode } from '@/lib/geo';
+import { searchPlaces, refinePlace, reverseGeocode, getDevicePosition } from '@/lib/geo';
 import MapPicker, { LocateIcon } from './MapPicker';
 
 /**
@@ -102,22 +102,26 @@ export default function PlaceInput({
       return;
     }
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const p = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+    getDevicePosition()
+      .then(async (pos) => {
+        const { latitude: lat, longitude: lng } = pos.coords;
+        let p;
+        try {
+          p = await reverseGeocode(lat, lng);
+        } catch {
+          p = { address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, lat, lng };
+        }
         setLocating(false);
         applyPlace(p);
-      },
-      (err) => {
+      })
+      .catch((err) => {
         setLocating(false);
         setLocError(
-          err.code === err.PERMISSION_DENIED
+          err?.code === 1
             ? 'Location access is blocked. Allow it in your browser settings, or pick on the map.'
-            : 'Could not get your location. Try again or pick on the map.'
+            : 'Could not get your location. Turn on device location (Location Services) and try again, or pick on the map.'
         );
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
-    );
+      });
   }
 
   function openMap() {
