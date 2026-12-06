@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { searchPlaces, refinePlace } from '@/lib/geo';
+import { searchPlaces, refinePlace, reverseGeocode } from '@/lib/geo';
+import MapPicker, { LocateIcon } from './MapPicker';
 
 /**
- * Free-text input with a live address-suggestion dropdown (OpenStreetMap /
- * Nominatim search, debounced). No API key, no external SDK.
+ * Free-text input with a live, Uber/Ola-style address-suggestion dropdown
+ * (Ola Maps + OpenStreetMap, debounced). Covers every road, building, shop and
+ * office across Bengaluru, plus outstation places.
  *
  * props:
  *  - value: current text
@@ -13,10 +15,24 @@ import { searchPlaces, refinePlace } from '@/lib/geo';
  *  - onPlaceSelect({ address, lat, lng } | null): fired when a suggestion is
  *    picked, or cleared when the user edits the text again
  */
-export default function PlaceInput({ value, onChange, onPlaceSelect, placeholder, required, className = 'ntt-input' }) {
+export default function PlaceInput({
+  value,
+  onChange,
+  onPlaceSelect,
+  placeholder,
+  required,
+  className = 'ntt-input',
+  mapTitle,
+}) {
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false); // a search finished for the current text
+  const [active, setActive] = useState(-1); // keyboard-highlighted row
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState('');
+  const [mapOpen, setMapOpen] = useState(false);
+  const [lastPlace, setLastPlace] = useState(null);
   const containerRef = useRef(null);
   const debounceRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -36,75 +52,197 @@ export default function PlaceInput({ value, onChange, onPlaceSelect, placeholder
     onPlaceSelect?.(null);
 
     clearTimeout(debounceRef.current);
+    const myRequestId = ++requestIdRef.current;
+    setSearched(false);
+    setActive(-1);
+
     if (text.trim().length < 2) {
       setSuggestions([]);
       setOpen(false);
+      setLoading(false);
       return;
     }
 
-    const myRequestId = ++requestIdRef.current;
+    // Keep the previous suggestions on screen while the new ones load, so the
+    // list updates smoothly as you type instead of flashing.
+    setOpen(true);
     debounceRef.current = setTimeout(async () => {
       setLoading(true);
       try {
         const results = await searchPlaces(text);
         if (myRequestId !== requestIdRef.current) return; // a newer keystroke superseded this
         setSuggestions(results);
-        setOpen(results.length > 0);
       } catch {
         if (myRequestId === requestIdRef.current) setSuggestions([]);
       } finally {
-        if (myRequestId === requestIdRef.current) setLoading(false);
+        if (myRequestId === requestIdRef.current) {
+          setLoading(false);
+          setSearched(true);
+        }
       }
-    }, 400);
+    }, 250);
+  }
+
+  function applyPlace(p) {
+    requestIdRef.current++;
+    clearTimeout(debounceRef.current);
+    onChange(p.address);
+    onPlaceSelect?.(p);
+    setLastPlace(p);
+    setSuggestions([]);
+    setLoading(false);
+    setOpen(false);
+    setActive(-1);
+  }
+
+  function useCurrentLocation() {
+    setLocError('');
+    if (!navigator.geolocation) {
+      setLocError('Location is not supported on this device.');
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const p = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+        setLocating(false);
+        applyPlace(p);
+      },
+      (err) => {
+        setLocating(false);
+        setLocError(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location access is blocked. Allow it in your browser settings, or pick on the map.'
+            : 'Could not get your location. Try again or pick on the map.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+    );
+  }
+
+  function openMap() {
+    setOpen(false);
+    setMapOpen(true);
   }
 
   async function handleSelect(s) {
+    requestIdRef.current++; // ignore any search still in flight
+    clearTimeout(debounceRef.current);
     onChange(s.address);
     setOpen(false);
     setSuggestions([]);
+    setLoading(false);
+    setActive(-1);
     // Curated localities carry only an approximate centre; fetch precise
     // coordinates so the distance/fare is accurate.
     if (s.refine) {
       onPlaceSelect?.({ address: s.address, lat: s.lat, lng: s.lng });
       const precise = await refinePlace(s);
       onPlaceSelect?.({ address: s.address, lat: precise.lat, lng: precise.lng });
+      setLastPlace({ address: s.address, ...precise });
     } else {
-      onPlaceSelect?.(s);
+      onPlaceSelect?.({ address: s.address, lat: s.lat, lng: s.lng });
+      setLastPlace(s);
     }
   }
+
+  function handleKeyDown(e) {
+    if (e.key === 'Escape') {
+      setOpen(false);
+      return;
+    }
+    if (!open || suggestions.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive((i) => (i + 1) % suggestions.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
+    } else if (e.key === 'Enter' && active >= 0) {
+      e.preventDefault();
+      handleSelect(suggestions[active]);
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+    }
+  }
+
+  const showEmpty = searched && !loading && suggestions.length === 0;
 
   return (
     <div ref={containerRef} className="relative">
       <input
         value={value}
         onChange={(e) => handleChange(e.target.value)}
-        onFocus={() => suggestions.length > 0 && setOpen(true)}
+        onFocus={() => setOpen(true)}
+        onKeyDown={handleKeyDown}
         placeholder={placeholder}
         required={required}
         autoComplete="off"
         className={className}
       />
       {open && (
-        <div className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-black/10 bg-white shadow-lg">
-          {loading && <div className="px-3 py-2 text-xs text-asphalt/40">Searching…</div>}
-          {!loading &&
-            suggestions.map((s, i) => {
-              const [name, ...rest] = s.address.split(', ');
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => handleSelect(s)}
-                  className="block w-full border-b border-black/5 px-3 py-2 text-left last:border-b-0 hover:bg-mist"
-                >
-                  <span className="block text-sm font-medium text-asphalt">{name}</span>
-                  {rest.length > 0 && (
-                    <span className="block text-xs leading-snug text-asphalt/60">{rest.join(', ')}</span>
-                  )}
-                </button>
-              );
-            })}
+        <div className="absolute z-20 mt-1 max-h-80 w-full overflow-auto rounded-xl border border-black/10 bg-white shadow-lg">
+          {/* Current location + pick-on-map, always at the top */}
+          <div className="flex items-stretch border-b border-black/10">
+            <button
+              type="button"
+              onClick={useCurrentLocation}
+              disabled={locating}
+              className="flex flex-1 items-center gap-3 px-3 py-3 text-left hover:bg-mist disabled:opacity-70"
+            >
+              <LocateIcon className="shrink-0 text-asphalt/50" />
+              <span className="text-sm font-medium text-asphalt">
+                {locating ? 'Getting your location…' : 'Current Location'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={openMap}
+              className="my-2 border-l border-black/10 px-3 text-xs font-semibold tracking-wide text-route-teal hover:bg-mist"
+            >
+              MAP
+            </button>
+          </div>
+          {locError && <div className="px-3 py-2 text-xs text-red-600">{locError}</div>}
+          {loading && suggestions.length === 0 && (
+            <div className="px-3 py-2 text-xs text-asphalt/40">Searching…</div>
+          )}
+          {showEmpty && (
+            <div className="px-3 py-2 text-xs text-asphalt/60">
+              No matches yet. Try adding the area name, e.g. &ldquo;D Street, New Guddadahalli&rdquo;.
+            </div>
+          )}
+          {suggestions.map((s, i) => {
+            const [first, ...rest] = s.address.split(', ');
+            const name = s.name || first;
+            const detail = s.name ? s.detail : rest.join(', ');
+            return (
+              <button
+                key={`${s.address}-${i}`}
+                type="button"
+                onClick={() => handleSelect(s)}
+                onMouseEnter={() => setActive(i)}
+                className={`block w-full border-b border-black/5 px-3 py-2 text-left last:border-b-0 ${
+                  i === active ? 'bg-mist' : 'hover:bg-mist'
+                }`}
+              >
+                <span className="block text-sm font-medium text-asphalt">{name}</span>
+                {detail && <span className="block text-xs leading-snug text-asphalt/60">{detail}</span>}
+              </button>
+            );
+          })}
         </div>
+      )}
+      {mapOpen && (
+        <MapPicker
+          title={mapTitle || placeholder || 'Choose on map'}
+          initial={lastPlace}
+          onClose={() => setMapOpen(false)}
+          onConfirm={(p) => {
+            setMapOpen(false);
+            applyPlace(p);
+          }}
+        />
       )}
     </div>
   );
