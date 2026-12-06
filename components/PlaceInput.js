@@ -88,16 +88,22 @@ export default function PlaceInput({ value, onChange, onPlaceSelect, placeholder
         <div className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-black/10 bg-white shadow-lg">
           {loading && <div className="px-3 py-2 text-xs text-asphalt/40">Searching…</div>}
           {!loading &&
-            suggestions.map((s, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => handleSelect(s)}
-                className="block w-full truncate px-3 py-2 text-left text-sm text-asphalt hover:bg-mist"
-              >
-                {s.address}
-              </button>
-            ))}
+            suggestions.map((s, i) => {
+              const [name, ...rest] = s.address.split(', ');
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => handleSelect(s)}
+                  className="block w-full border-b border-black/5 px-3 py-2 text-left last:border-b-0 hover:bg-mist"
+                >
+                  <span className="block text-sm font-medium text-asphalt">{name}</span>
+                  {rest.length > 0 && (
+                    <span className="block text-xs leading-snug text-asphalt/60">{rest.join(', ')}</span>
+                  )}
+                </button>
+              );
+            })}
         </div>
       )}
     </div>
