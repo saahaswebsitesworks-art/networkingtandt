@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { searchPlaces, refinePlace, reverseGeocode, getDevicePosition } from '@/lib/geo';
+import { searchPlaces, refinePlace, reverseGeocode, getDevicePosition, TARGET_ACCURACY_M } from '@/lib/geo';
 import MapPicker, { LocateIcon } from './MapPicker';
 
 /**
@@ -33,6 +33,7 @@ export default function PlaceInput({
   const [locError, setLocError] = useState('');
   const [mapOpen, setMapOpen] = useState(false);
   const [lastPlace, setLastPlace] = useState(null);
+  const [mapHint, setMapHint] = useState('');
   const containerRef = useRef(null);
   const debounceRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -103,8 +104,19 @@ export default function PlaceInput({
     }
     setLocating(true);
     getDevicePosition()
-      .then(async (pos) => {
-        const { latitude: lat, longitude: lng } = pos.coords;
+      .then(async ({ lat, lng, accuracy }) => {
+        // Not precise enough for an exact pickup: open the map on the fix so
+        // the user can drag the pin onto their exact spot.
+        if (accuracy > TARGET_ACCURACY_M) {
+          setLocating(false);
+          setLastPlace({ lat, lng, accuracy });
+          setMapHint(
+            `GPS is accurate to about ${Math.round(accuracy)} m. Drag the map so the pin sits on your exact pickup spot.`
+          );
+          setOpen(false);
+          setMapOpen(true);
+          return;
+        }
         let p;
         try {
           p = await reverseGeocode(lat, lng);
@@ -125,6 +137,7 @@ export default function PlaceInput({
   }
 
   function openMap() {
+    setMapHint('');
     setOpen(false);
     setMapOpen(true);
   }
@@ -196,7 +209,7 @@ export default function PlaceInput({
             >
               <LocateIcon className="shrink-0 text-asphalt/50" />
               <span className="text-sm font-medium text-asphalt">
-                {locating ? 'Getting your location…' : 'Current Location'}
+                {locating ? 'Getting precise location…' : 'Current Location'}
               </span>
             </button>
             <button
@@ -241,6 +254,7 @@ export default function PlaceInput({
         <MapPicker
           title={mapTitle || placeholder || 'Choose on map'}
           initial={lastPlace}
+          hint={mapHint}
           onClose={() => setMapOpen(false)}
           onConfirm={(p) => {
             setMapOpen(false);

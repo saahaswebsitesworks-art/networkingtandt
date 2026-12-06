@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { reverseGeocode, BLR_CENTER, getDevicePosition } from '@/lib/geo';
+import { reverseGeocode, BLR_CENTER, getDevicePosition, TARGET_ACCURACY_M } from '@/lib/geo';
 
 // Leaflet is loaded from a CDN only when the map is opened, so it adds
 // nothing to the normal page load. Tiles come from OpenStreetMap (keyless).
@@ -40,14 +40,19 @@ function loadLeaflet() {
  *
  * props:
  *  - title: header text, e.g. "Enter pickup location"
- *  - initial: { lat, lng } to centre on (defaults to Bengaluru)
+ *  - initial: { lat, lng, accuracy? } to centre on (defaults to Bengaluru);
+ *    when `accuracy` is given, a circle shows the GPS uncertainty
+ *  - hint: optional message shown over the map
  *  - onConfirm({ address, lat, lng })
  *  - onClose()
  */
-export default function MapPicker({ title = 'Choose on map', initial, onConfirm, onClose }) {
+export default function MapPicker({ title = 'Choose on map', initial, hint: initialHint, onConfirm, onClose }) {
   const mapEl = useRef(null);
   const mapRef = useRef(null);
   const reqRef = useRef(0);
+  const circleRef = useRef(null);
+  const [hint, setHint] = useState(initialHint || '');
+  const [locating, setLocating] = useState(false);
   const [place, setPlace] = useState(null);
   const [resolving, setResolving] = useState(true);
   const [error, setError] = useState('');
@@ -69,7 +74,7 @@ export default function MapPicker({ title = 'Choose on map', initial, onConfirm,
     loadLeaflet()
       .then((L) => {
         if (cancelled || !mapEl.current) return;
-        const map = L.map(mapEl.current, { zoomControl: false }).setView([start.lat, start.lng], 16);
+        const map = L.map(mapEl.current, { zoomControl: false }).setView([start.lat, start.lng], start.accuracy ? 18 : 16);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
           attribution: '&copy; OpenStreetMap contributors',
@@ -80,6 +85,7 @@ export default function MapPicker({ title = 'Choose on map', initial, onConfirm,
           lookup(c.lat, c.lng);
         });
         mapRef.current = map;
+        if (start.accuracy) showAccuracy(start);
         lookup(start.lat, start.lng);
       })
       .catch((e) => !cancelled && setError(e.message));
@@ -104,17 +110,45 @@ export default function MapPicker({ title = 'Choose on map', initial, onConfirm,
     };
   }, [onClose]);
 
+  // Draw (or move) the blue circle showing how far off the GPS fix may be.
+  function showAccuracy(fix) {
+    const L = window.L;
+    const map = mapRef.current;
+    if (!L || !map) return;
+    circleRef.current?.remove();
+    circleRef.current = L.circle([fix.lat, fix.lng], {
+      radius: fix.accuracy,
+      color: '#2563EB',
+      weight: 1,
+      fillOpacity: 0.12,
+      interactive: false,
+    }).addTo(map);
+  }
+
   function locateMe() {
-    if (!navigator.geolocation || !mapRef.current) return;
+    if (!mapRef.current || locating) return;
+    setError('');
+    setHint('Getting a precise GPS fix…');
+    setLocating(true);
     getDevicePosition()
-      .then((pos) => mapRef.current?.setView([pos.coords.latitude, pos.coords.longitude], 17))
-      .catch((err) =>
+      .then((fix) => {
+        mapRef.current?.setView([fix.lat, fix.lng], 18);
+        showAccuracy(fix);
+        setHint(
+          fix.accuracy > TARGET_ACCURACY_M
+            ? `GPS is accurate to about ${Math.round(fix.accuracy)} m. Drag the map so the pin sits on your exact spot.`
+            : ''
+        );
+      })
+      .catch((err) => {
+        setHint('');
         setError(
           err?.code === 1
             ? 'Location access is blocked. Please allow it in your browser settings.'
             : 'Could not get your location. Turn on device location and try again.'
-        )
-      );
+        );
+      })
+      .finally(() => setLocating(false));
   }
 
   return (
@@ -141,10 +175,16 @@ export default function MapPicker({ title = 'Choose on map', initial, onConfirm,
           type="button"
           onClick={locateMe}
           aria-label="Go to my location"
-          className="focus-ring absolute bottom-24 right-3 z-[500] flex h-10 w-10 items-center justify-center rounded-full bg-white text-asphalt shadow-md"
+          disabled={locating}
+          className="disabled:opacity-60 focus-ring absolute bottom-24 right-3 z-[500] flex h-10 w-10 items-center justify-center rounded-full bg-white text-asphalt shadow-md"
         >
           <LocateIcon />
         </button>
+        {hint && !error && (
+          <div className="absolute left-3 right-3 top-3 z-[500] rounded-lg bg-white px-3 py-2 text-sm text-asphalt shadow">
+            {hint}
+          </div>
+        )}
         {error && (
           <div className="absolute left-3 right-3 top-3 z-[500] rounded-lg bg-white px-3 py-2 text-sm text-red-600 shadow">
             {error}
