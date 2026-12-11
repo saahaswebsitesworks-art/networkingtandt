@@ -7,7 +7,6 @@ import PromoStrip from '@/components/PromoStrip';
 import AboutSeo from '@/components/AboutSeo';
 import Faq from '@/components/Faq';
 import PopularRoutes from '@/components/PopularRoutes';
-import TravelExpertPopup from '@/components/TravelExpertPopup';
 import JsonLd from '@/components/JsonLd';
 import { faqs } from '@/components/Faq';
 import { faqJsonLd } from '@/lib/site';
@@ -16,7 +15,6 @@ export default function Home() {
   return (
     <main>
       <JsonLd data={faqJsonLd(faqs)} />
-      <TravelExpertPopup />
       <Header />
 
       {/* Classic deep-green hero — single line, no icons, no paragraph.
