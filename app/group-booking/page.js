@@ -10,9 +10,33 @@ import { getRates } from '@/lib/rates-client';
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
+// "Mini Bus 33 Seater — Non AC" -> { base: "Mini Bus 33 Seater", ac: false }
+// Labels without an AC suffix (Sedan, Innova…) get ac: null.
+const AC_SUFFIX = /\s*(?:[—–-]\s*|\()\s*(non[\s-]?ac|ac)\s*\)?\s*$/i;
+function splitAc(label = '') {
+  const m = label.match(AC_SUFFIX);
+  if (!m) return { base: label.trim(), ac: null };
+  return { base: label.slice(0, m.index).trim(), ac: !/^non/i.test(m[1]) };
+}
+
+// Group vehicles into one entry per model, with its AC / Non AC variants,
+// smallest first: [{ base, seats, variants: { ac?: id, nonAc?: id, plain?: id } }]
+function groupVehicles(options) {
+  const groups = new Map();
+  for (const v of options) {
+    const { base, ac } = splitAc(v.label);
+    if (!groups.has(base)) groups.set(base, { base, seats: v.seats, variants: {} });
+    const g = groups.get(base);
+    g.variants[ac === null ? 'plain' : ac ? 'ac' : 'nonAc'] = v.id;
+    g.seats = Math.max(g.seats || 0, v.seats || 0);
+  }
+  return [...groups.values()].sort((a, b) => (a.seats || 0) - (b.seats || 0));
+}
+
 export default function GroupBookingPage() {
   const [rates, setRates] = useState(null);
-  const [vehicleId, setVehicleId] = useState('');
+  const [model, setModel] = useState(''); // grouped vehicle name, e.g. "Mini Bus 33 Seater"
+  const [acChoice, setAcChoice] = useState('ac'); // 'ac' | 'nonAc'
   const [pickup, setPickup] = useState('');
   const [drop, setDrop] = useState('');
   const [date, setDate] = useState(todayStr());
@@ -29,12 +53,20 @@ export default function GroupBookingPage() {
     getRates()
       .then((data) => {
         setRates(data);
-        const options = vehiclesForTripType(data.vehicles, 'group');
-        if (options[0]) setVehicleId(options[0].id);
+        const groups = groupVehicles(vehiclesForTripType(data.vehicles, 'group'));
+        if (groups[0]) setModel(groups[0].base);
       });
   }, []);
 
-  const vehicleOptions = rates ? vehiclesForTripType(rates.vehicles, 'group') : [];
+  const vehicleGroups = rates ? groupVehicles(vehiclesForTripType(rates.vehicles, 'group')) : [];
+  const selectedGroup = vehicleGroups.find((g) => g.base === model);
+  const hasAcChoice = !!(selectedGroup?.variants.ac && selectedGroup?.variants.nonAc);
+  const vehicleId = selectedGroup
+    ? selectedGroup.variants[acChoice] ||
+      selectedGroup.variants.ac ||
+      selectedGroup.variants.nonAc ||
+      selectedGroup.variants.plain
+    : '';
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -100,15 +132,93 @@ export default function GroupBookingPage() {
           <ConfirmationCard booking={result} />
         ) : (
           <form onSubmit={handleSubmit} className="rounded-2xl border border-black/5 bg-white p-6 shadow-ticket sm:p-8">
-            <Field label="Vehicle type">
-              <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} className="ntt-input">
-                {vehicleOptions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.label} ({v.seats} seats)
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <fieldset>
+              <legend className="mb-2 block text-xs font-semibold uppercase tracking-wide text-asphalt/50">
+                Vehicle type
+              </legend>
+              {!rates ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <div key={i} className="h-[4.5rem] animate-pulse rounded-xl bg-mist" />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {vehicleGroups.map((g) => {
+                    const selected = g.base === model;
+                    return (
+                      <label
+                        key={g.base}
+                        className={`relative flex cursor-pointer flex-col rounded-xl border-2 px-3 py-3 transition ${
+                          selected
+                            ? 'border-route-teal bg-route-teal/5 shadow-sm'
+                            : 'border-black/10 bg-white hover:border-route-teal/40'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="vehicle-model"
+                          value={g.base}
+                          checked={selected}
+                          onChange={() => setModel(g.base)}
+                          className="sr-only"
+                        />
+                        <span className="pr-5 text-sm font-semibold leading-snug text-asphalt">{g.base}</span>
+                        {g.seats > 0 && (
+                          <span className="mt-1 text-xs text-asphalt/55">
+                            {g.seats} {g.seats === 1 ? 'seat' : 'seats'}
+                          </span>
+                        )}
+                        <span
+                          aria-hidden="true"
+                          className={`absolute right-2.5 top-2.5 flex h-4 w-4 items-center justify-center rounded-full border-2 ${
+                            selected ? 'border-route-teal bg-route-teal' : 'border-black/20'
+                          }`}
+                        >
+                          {selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </fieldset>
+
+            {hasAcChoice && (
+              <fieldset className="mt-4">
+                <legend className="mb-2 block text-xs font-semibold uppercase tracking-wide text-asphalt/50">
+                  Air conditioning
+                </legend>
+                <div className="flex gap-3">
+                  {[
+                    { key: 'ac', label: 'AC' },
+                    { key: 'nonAc', label: 'Non AC' },
+                  ].map((o) => {
+                    const selected = acChoice === o.key;
+                    return (
+                      <label
+                        key={o.key}
+                        className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 px-4 py-2.5 text-sm font-semibold transition sm:flex-none sm:px-8 ${
+                          selected
+                            ? 'border-route-teal bg-route-teal/5 text-route-teal'
+                            : 'border-black/10 text-asphalt/70 hover:border-route-teal/40'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="vehicle-ac"
+                          value={o.key}
+                          checked={selected}
+                          onChange={() => setAcChoice(o.key)}
+                          className="h-4 w-4 accent-route-teal"
+                        />
+                        {o.label}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
 
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Field label="Pickup location">
