@@ -14,6 +14,8 @@ import MapPicker, { LocateIcon } from './MapPicker';
  *  - onChange(text): fired on every keystroke (also clears the resolved place)
  *  - onPlaceSelect({ address, lat, lng } | null): fired when a suggestion is
  *    picked, or cleared when the user edits the text again
+ *  - locationTools: false hides "Current Location" and the MAP buttons
+ *    (e.g. for the drop field)
  */
 export default function PlaceInput({
   value,
@@ -23,6 +25,7 @@ export default function PlaceInput({
   required,
   className = 'ntt-input',
   mapTitle,
+  locationTools = true, // show "Current Location" and the MAP buttons
 }) {
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
@@ -218,9 +221,10 @@ export default function PlaceInput({
         autoComplete="off"
         className={className}
       />
-      {open && (
+      {open && (locationTools || loading || showEmpty || suggestions.length > 0) && (
         <div className="absolute z-20 mt-1 max-h-80 w-full overflow-auto rounded-xl border border-black/10 bg-white shadow-lg">
           {/* Current location + pick-on-map, always at the top */}
+          {locationTools && (
           <div className="flex items-stretch border-b border-black/10">
             <button
               type="button"
@@ -241,6 +245,7 @@ export default function PlaceInput({
               MAP
             </button>
           </div>
+          )}
           {locError && <div className="px-3 py-2 text-xs text-red-600">{locError}</div>}
           {loading && suggestions.length === 0 && (
             <div className="px-3 py-2 text-xs text-asphalt/40">Searching…</div>
@@ -267,12 +272,15 @@ export default function PlaceInput({
                   onClick={() => handleSelect(s)}
                   className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left"
                 >
-                  <PinIcon className="shrink-0 text-asphalt/40" />
+                  <PinIcon className="mt-0.5 shrink-0 self-start text-asphalt/40" />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium text-asphalt">{name}</span>
-                    {detail && <span className="block truncate text-xs leading-snug text-asphalt/50">{detail}</span>}
+                    <span className="block text-sm font-medium text-asphalt">{name}</span>
+                    {detail && (
+                      <span className="block break-words text-xs leading-snug text-asphalt/60">{detail}</span>
+                    )}
                   </span>
                 </button>
+                {locationTools && (
                 <button
                   type="button"
                   onClick={() => openMapFor(s)}
@@ -281,6 +289,7 @@ export default function PlaceInput({
                 >
                   MAP
                 </button>
+                )}
               </div>
             );
           })}

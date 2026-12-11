@@ -311,6 +311,7 @@ function SearchFormInner() {
               }}
               onPlaceSelect={setDropPlace}
               placeholder="Enter destination"
+              locationTools={false}
               required
               className={cardInputClass}
             />
