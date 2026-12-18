@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { formatINR } from '@/lib/pricing';
+import { formatDateNice, formatTime12, FARE_EXCLUSIONS_NOTE } from '@/lib/datetime';
 
 const PHONE = process.env.NEXT_PUBLIC_BUSINESS_PHONE || '+917975630631';
 const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '917975630631';
@@ -24,10 +25,13 @@ function buildWhatsAppMessage(b) {
     b.pickup ? `Pickup: ${b.pickup}` : null,
     b.stops?.length ? `Stops: ${b.stops.join(', ')}` : null,
     b.drop ? `Drop: ${b.drop}` : null,
-    b.date ? `Date: ${b.date} ${b.time || ''}` : null,
+    b.date ? `Date: ${formatDateNice(b.date)}` : null,
+    // WhatsApp shows *text* in bold, so the pickup time (with AM/PM) stands out.
+    b.time ? `Time: *${formatTime12(b.time)}*` : null,
     b.tripType === 'outstation' ? `Days: ${b.days}` : null,
     b.km ? `Estimated distance: ${b.km} km` : null,
     b.price?.enquiryOnly ? `Fare: Enquiry — please share a quote` : `Estimated fare: ${formatINR(b.price?.total)} (incl. GST)`,
+    b.price?.enquiryOnly ? null : `*${FARE_EXCLUSIONS_NOTE}*`,
     paymentLine(b),
     b.razorpayPaymentId ? `Payment ref: ${b.razorpayPaymentId}` : null,
     b.notes ? `Notes: ${b.notes}` : null,
@@ -76,6 +80,7 @@ export default function ConfirmationCard({ booking, onReset }) {
             <span className="text-asphalt/70">Total fare (incl. GST)</span>
             <span className="font-display text-lg font-bold text-asphalt">{formatINR(booking.price?.total)}</span>
           </div>
+          <p className="mt-1 text-xs font-bold text-amber-dark">{FARE_EXCLUSIONS_NOTE}</p>
 
           {paid && (
             <div className="mt-2 flex items-center justify-between text-sm text-route-green">
