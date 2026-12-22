@@ -1,5 +1,6 @@
 'use client';
 
+import { seatLabel } from '@/lib/seat-label';
 import { useEffect, useState } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -164,10 +165,8 @@ export default function GroupBookingPage() {
                           className="sr-only"
                         />
                         <span className="pr-5 text-sm font-semibold leading-snug text-asphalt">{g.base}</span>
-                        {g.seats > 0 && (
-                          <span className="mt-1 text-xs text-asphalt/55">
-                            {g.seats} {g.seats === 1 ? 'seat' : 'seats'}
-                          </span>
+                        {seatLabel(g.base, g.seats) && (
+                          <span className="mt-1 text-xs text-asphalt/55">{seatLabel(g.base, g.seats)}</span>
                         )}
                         <span
                           aria-hidden="true"

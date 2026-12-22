@@ -36,9 +36,9 @@ export function generateMetadata({ params }) {
 }
 
 const FLEET = [
-  { name: 'Sedan', seats: '4 seats', img: '/images/sedan.webp', models: 'Swift Dzire, Etios or similar' },
+  { name: 'Sedan', seats: '4+1 seats', img: '/images/sedan.webp', models: 'Swift Dzire, Etios or similar' },
   { name: 'SUV', seats: '6 seats', img: '/images/suv.webp', models: 'Ertiga, Innova or similar' },
-  { name: 'Innova Crysta', seats: '7 seats', img: '/images/innovacrysta.webp', models: 'Premium 7 seater' },
+  { name: 'Innova Crysta', seats: '6+1 seats', img: '/images/innovacrysta.webp', models: 'Premium 7 seater' },
   { name: 'Tempo Traveller', seats: '12 seats', img: '/images/tt.webp', models: 'AC & Non AC' },
 ];
 

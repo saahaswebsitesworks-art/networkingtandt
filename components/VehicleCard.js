@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import { calculatePrice, formatINR } from '@/lib/pricing';
+import { seatLabel } from '@/lib/seat-label';
 import { hasMultipleVariants, getGroupLabel, getVariantToggleLabel } from '@/lib/vehicleGrouping';
 
 export const VEHICLE_IMAGE_MAP = {
@@ -186,7 +187,9 @@ export default function VehicleCard({ group, vehicles, tripType, km, outsideZone
           )}
 
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {selectedVehicle.seats ? <Chip icon={SeatIcon}>{selectedVehicle.seats} seats</Chip> : null}
+            {seatLabel(getGroupLabel(group), selectedVehicle.seats) ? (
+              <Chip icon={SeatIcon}>{seatLabel(getGroupLabel(group), selectedVehicle.seats)}</Chip>
+            ) : null}
             {selectedVehicle.bags ? <Chip icon={BagIcon}>{selectedVehicle.bags} bags</Chip> : null}
             {isAc ? <Chip icon={SnowIcon}>AC</Chip> : variantType === 'Non-AC' ? <Chip>Non-AC</Chip> : null}
           </div>
