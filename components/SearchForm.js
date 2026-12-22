@@ -343,7 +343,7 @@ function SearchFormInner() {
                       value={s.address}
                       onChange={(v) => updateStop(s._id, { address: v, place: null })}
                       onPlaceSelect={(p) => updateStop(s._id, { place: p })}
-                      placeholder="e.g. Mysore Palace"
+                      placeholder="Enter Stop Location"
                     />
                   </div>
                   <button

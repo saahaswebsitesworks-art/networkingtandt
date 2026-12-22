@@ -93,6 +93,40 @@ function ToggleRow({ items, activeKey, onPick }) {
   );
 }
 
+// Full-width row of local packages (4 hrs / 40 km, 8 hrs / 80 km, ...), one
+// equal-width radio box each, so it stays on one line even on small phones.
+function PackageBar({ packages, activeIdx, onPick, name }) {
+  return (
+    <div role="radiogroup" aria-label="Choose package" className="grid gap-2" style={{ gridTemplateColumns: `repeat(${packages.length}, minmax(0, 1fr))` }}>
+      {packages.map((p, idx) => {
+        const selected = idx === activeIdx;
+        return (
+          <label
+            key={idx}
+            className={`flex cursor-pointer items-center gap-1.5 rounded-xl border-2 px-2 py-2 transition sm:gap-2 sm:px-3 ${
+              selected ? 'border-route-teal bg-route-teal/5' : 'border-black/10 bg-white hover:border-route-teal/40'
+            }`}
+          >
+            <input
+              type="radio"
+              name={name}
+              checked={selected}
+              onChange={() => onPick(idx)}
+              className="h-4 w-4 shrink-0 accent-route-teal"
+            />
+            <span className="min-w-0 leading-tight">
+              <span className={`block whitespace-nowrap text-sm font-bold ${selected ? 'text-route-teal' : 'text-asphalt'}`}>
+                {p.hrs} hrs
+              </span>
+              <span className="block whitespace-nowrap text-[11px] text-asphalt/55">{p.km} km</span>
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function VehicleCard({ group, vehicles, tripType, km, outsideZone = false, days, gstRate, onSelect, priority = false }) {
   const variants = group.variants;
   const isMultiVariant = hasMultipleVariants(group);
@@ -127,7 +161,7 @@ export default function VehicleCard({ group, vehicles, tripType, km, outsideZone
   const isAc = variantType === 'AC' || (!enquiry && variantType !== 'Non-AC');
 
   return (
-    <div className="group flex flex-col gap-4 rounded-2xl border border-black/5 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-route-teal/20 hover:shadow-ticket sm:flex-row sm:items-center sm:p-5">
+    <div className="group grid gap-4 rounded-2xl border border-black/5 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-route-teal/20 hover:shadow-ticket sm:grid-cols-[1fr_auto] sm:items-center sm:p-5">
       <div className="flex flex-1 gap-4">
         <div className="relative h-24 w-32 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-mist to-white sm:h-28 sm:w-40">
           <Image
@@ -165,19 +199,23 @@ export default function VehicleCard({ group, vehicles, tripType, km, outsideZone
             />
           )}
 
-          {tripType === 'local' && !enquiry && selectedVehicle.local?.packages?.length > 1 && (
-            <ToggleRow
-              items={selectedVehicle.local.packages.map((p, idx) => ({ key: idx, label: `${p.hrs} hrs / ${p.km} km` }))}
-              activeKey={localPackageIdx}
-              onPick={setLocalPackageIdx}
-            />
-          )}
-
           {price?.error && <p className="mt-2 text-xs font-medium text-amber-dark">{price.error}</p>}
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/5 pt-3 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
+      {/* Local packages: full-width bar under the car (below price on desktop) */}
+      {tripType === 'local' && !enquiry && selectedVehicle.local?.packages?.length > 1 && (
+        <div className="sm:order-last sm:col-span-2">
+          <PackageBar
+            packages={selectedVehicle.local.packages}
+            activeIdx={localPackageIdx}
+            onPick={setLocalPackageIdx}
+            name={`pkg-${group.baseId || selectedVehicle.id}`}
+          />
+        </div>
+      )}
+
+      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/5 pt-3 sm:flex-col sm:items-end sm:self-start sm:border-0 sm:pt-0">
         {enquiry ? (
           <div className="sm:text-right">
             <span className="font-display text-xl font-extrabold text-route-teal">Enquiry</span>
